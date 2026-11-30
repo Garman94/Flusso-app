@@ -7,6 +7,14 @@ Documentazione tecnica completa per Claude Code. Aggiornata al: 2026-09-10. Ulti
 
 ---
 
+## Regole troppo generiche (2026-11-30)
+
+Un bonifico in uscita compariva tra le entrate della dashboard. Causa: una regola personale vecchia (13/04/2026, prima che `ruleKeyword` scartasse le parole della banca) "bonifico" → Bonifici. Le regole personali vincono su tutto e "Bonifici" è una categoria di entrata, quindi ogni bonifico, anche in uscita o da Vinted (Mangopay), finiva lì (51 movimenti). Ce l'aveva un solo utente.
+- `matchUserRule` ignora le regole fatte solo di parole di `NOT_A_MERCHANT` (`isGenericKeyword`); il dizionario condiviso non cambia (`matchKeyword`). `createCategoryRule` le rifiuta con un messaggio. Test in `tests/ux-calcoli.test.ts`.
+- La regola resta nel database (ignorata). I movimenti già categorizzati non cambiano: l'import li categorizza solo all'arrivo.
+
+---
+
 ## App Android: accesso con Google (2026-11-21)
 
 L'app Android è Capacitor che apre www.flussoapp.it (`capacitor.config.ts`), solo APK (niente Play Store), firmata con `Documenti\Riservato\Flusso.jks`. Fino alla 1.0 l'accesso con Google non funzionava: partiva nella finestra dell'app, Google si apriva in Chrome e il ritorno arrivava in Chrome, senza il codice di verifica (PKCE) → errore «both auth code and code verifier should be non-empty».

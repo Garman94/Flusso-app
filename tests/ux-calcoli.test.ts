@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rollBalance, projectPeriodEnd, potsForSinkingFunds, formatEuro } from "../lib/calculations";
 import { computePeriodRange, getCurrentPeriodAnchor, currentPeriod, previousPeriods } from "../lib/period";
-import { matchUserRule, ruleKeyword } from "../lib/categorize";
+import { isGenericKeyword, matchUserRule, ruleKeyword } from "../lib/categorize";
 
 function inZone(zone: string, fn: () => void) {
   const prev = process.env.TZ;
@@ -126,6 +126,25 @@ test("regole utente: vincono e la più lunga ha la precedenza", () => {
   assert.equal(matchUserRule("Pagamento Amazon.it", rules), "tech");
   assert.equal(matchUserRule("BAR SPORT", rules), "ristoranti");
   assert.equal(matchUserRule("BARILLA SPA", rules), null); // parola corta: solo intera
+});
+
+test("regole utente: quelle fatte solo di parole della banca non valgono", () => {
+  // Caso vero (30/11/2026): una regola "bonifico" → Bonifici metteva tra le entrate i bonifici in
+  // uscita e quelli di Vinted (Mangopay).
+  const rules = [
+    { value: "bonifico", category_id: "bonifici" },
+    { value: "pagamento pos", category_id: "salute" },
+    { value: "mangopay", category_id: "spostamenti" },
+  ];
+  assert.equal(matchUserRule("Bonifico istantaneo da voi disposto a favore di Mario Rossi", rules), null);
+  assert.equal(matchUserRule("Pagamento Pos 12/11 carta 1234", rules), null);
+  assert.equal(matchUserRule("Bonifico disposto da Mangopay", rules), "spostamenti");
+  assert.equal(isGenericKeyword("bonifico"), true);
+  assert.equal(isGenericKeyword("Bonifico istantaneo"), true);
+  assert.equal(isGenericKeyword("addebito diretto sdd"), true);
+  assert.equal(isGenericKeyword("  "), true);
+  assert.equal(isGenericKeyword("esselunga"), false);
+  assert.equal(isGenericKeyword("bonifico garofalo laura"), false);
 });
 
 test("parola chiave proposta: il negozio, non il modo di pagamento", () => {

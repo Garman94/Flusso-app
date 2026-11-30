@@ -102,6 +102,19 @@ export type UserRule = { value: string; category_id: string };
  * chiave predefinite: rappresentano una scelta esplicita. A parità vince la più lunga.
  */
 export function matchUserRule(description: string, rules: UserRule[]): string | null {
+  // Le regole fatte solo di parole della banca ("bonifico", "pagamento pos") prenderebbero tutti
+  // i movimenti di quel tipo: una regola "bonifico" → Bonifici, del 13/04/2026 (prima che
+  // ruleKeyword scartasse queste parole), metteva tra le entrate anche i bonifici in uscita.
+  return matchKeyword(description, rules.filter(r => !isGenericKeyword(r.value)));
+}
+
+/** True se la parola chiave ha solo parole che dicono come si è pagato, non a chi (NOT_A_MERCHANT). */
+export function isGenericKeyword(value: string): boolean {
+  const words = normalizeText(value).split(" ").filter(w => w && !/^\d+$/.test(w));
+  return words.length === 0 || words.every(w => NOT_A_MERCHANT.has(w));
+}
+
+function matchKeyword(description: string, rules: UserRule[]): string | null {
   const text = ` ${normalizeText(description)} `;
   let best: { id: string; len: number } | null = null;
   for (const r of rules) {
@@ -121,7 +134,7 @@ export type DictionaryEntry = { keyword: string; category_name: string };
 
 /** Categoria (nome) dal dizionario condiviso, con le stesse regole delle regole personali. */
 export function matchDictionary(description: string, dictionary: DictionaryEntry[]): string | null {
-  return matchUserRule(description, dictionary.map(d => ({ value: d.keyword, category_id: d.category_name })));
+  return matchKeyword(description, dictionary.map(d => ({ value: d.keyword, category_id: d.category_name })));
 }
 
 /**

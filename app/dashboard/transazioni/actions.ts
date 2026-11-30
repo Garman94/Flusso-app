@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { categorize } from "@/lib/categorize";
+import { categorize, isGenericKeyword } from "@/lib/categorize";
 import { EDITABLE_FIELDS, type EditableTx } from "@/lib/transaction-edit";
 
 const TX_SELECT = "*, categories(id, name, color, icon), family_members(id, name, color)";
@@ -94,6 +94,9 @@ export async function createCategoryRule(keyword: string, categoryId: string, op
 
   const userId = data.claims.sub;
   const kw = keyword.trim();
+  if (isGenericKeyword(kw)) {
+    return { error: `«${kw}» la banca lo scrive in tanti movimenti: usa il nome del negozio o della persona.`, count: 0, affectedIds: [] as string[] };
+  }
 
   const { error: ruleError } = await supabase.from("category_rules").insert({
     user_id: userId,
