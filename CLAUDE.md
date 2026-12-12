@@ -7,6 +7,16 @@ Documentazione tecnica completa per Claude Code. Aggiornata al: 2026-09-10. Ulti
 
 ---
 
+## Riassunto per la Bacheca di Marco (2026-12-12)
+
+La Bacheca di Marco (suo progetto su Cloudflare Workers: schermo verticale in salotto, app e assistente) mostra un riquadro Flusso. Lo legge da **`GET /api/bacheca`** (`app/api/bacheca/route.ts`) ogni 30 minuti.
+- **Solo lettura, un utente solo.** Header `Authorization: Bearer <BACHECA_KEY>` (confronto a tempo costante). I numeri sono quelli di `BACHECA_USER_ID`. Senza una delle due variabili l'indirizzo risponde 404; con la chiave sbagliata 401. La chiave sta nei documenti riservati di Marco e, nella Bacheca, nel segreto `CHIAVE_FLUSSO`. Repo pubblico: mai chiave né id nel codice.
+- **Stessi numeri della dashboard**: stesse query dell'email del lunedì (`loadHeroBase`, movimenti del periodo, `loadStartingBalance`, con la service role e il filtro su `user_id`) e stessi calcoli (`heroNumbers`, `upcomingItems`). `lib/bacheca.ts` (`bachecaSummary`, test in `tests/bacheca.test.ts`) sceglie i campi: periodo, entrate, uscite, `budget` = speso / spese previste, `spesa` = "Puoi spendere ancora" (`ok` con importo e al giorno, `superato`, `mancano`, `senza-budget`), spese fisse da pagare, saldo, `prossime` (al massimo 5, non pagate e con una data).
+- Sullo schermo in salotto la Bacheca mostra solo speso / previsto e "puoi spendere ancora"; saldo, entrate e scadenze solo nella sua app.
+- Se cambia la forma della risposta va cambiata anche la Bacheca (`src/flusso.js`, `pulisci`), che scarta i campi che non conosce.
+
+---
+
 ## Regole troppo generiche (2026-11-30)
 
 Un bonifico in uscita compariva tra le entrate della dashboard. Causa: una regola personale vecchia (13/04/2026, prima che `ruleKeyword` scartasse le parole della banca) "bonifico" → Bonifici. Le regole personali vincono su tutto e "Bonifici" è una categoria di entrata, quindi ogni bonifico, anche in uscita o da Vinted (Mangopay), finiva lì (51 movimenti). Ce l'aveva un solo utente.
