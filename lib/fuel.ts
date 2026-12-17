@@ -244,3 +244,49 @@ const FUEL_RULES = FUEL_WORDS.map(value => ({ value, category_id: "fuel" }));
 export function isFuelPurchase(description: string): boolean {
   return matchUserRule(description, FUEL_RULES) !== null;
 }
+
+// ── Consumo nel tempo (grafico di Pianifica → Auto e carburante) ─────────────
+
+export type TrendPoint = {
+  date: string;          // data del pieno che chiude il tratto
+  endId: string;
+  km: number;
+  kmPerUnit: number;
+  /** quanti rifornimenti parziali sono entrati nel tratto */
+  partials: number;
+  /** differenza dalla media pesata, in percentuale (positiva = consumo più basso, cioè più km per litro) */
+  vsAverage: number | null;
+};
+
+/**
+ * Un punto per ogni tratto da pieno a pieno: il consumo di un singolo rifornimento parziale non si
+ * può sapere (non si sa quanto carburante c'era nel serbatoio), quindi entra nel pieno successivo.
+ */
+export function consumptionTrend(refuels: Refuel[]): TrendPoint[] {
+  const sorted = sortRefuels(refuels);
+  const windows = fullToFull(sorted);
+  const avg = fuelSummary(sorted).kmPerUnit;
+  const index = new Map(sorted.map((r, i) => [r.id, i]));
+  return windows.map(w => {
+    const end = index.get(w.endId)!;
+    // i parziali tra il pieno precedente e questo
+    let start = end;
+    while (start > 0 && !sorted[start - 1].full_tank) start--;
+    const partials = end - start;
+    return {
+      date: w.to, endId: w.endId, km: w.km, kmPerUnit: w.kmPerUnit, partials,
+      vsAverage: avg ? ((w.kmPerUnit - avg) / avg) * 100 : null,
+    };
+  });
+}
+
+/** Estremi "tondi" dell'asse del consumo: un po' di margine, passo di 1 (o 5 sopra i 30 km/l). */
+export function trendAxis(values: number[]): { min: number; max: number } {
+  if (!values.length) return { min: 0, max: 1 };
+  const lo = Math.min(...values), hi = Math.max(...values);
+  const step = hi > 30 ? 5 : 1;
+  let min = Math.floor((lo - (hi - lo) * 0.15) / step) * step;
+  let max = Math.ceil((hi + (hi - lo) * 0.15) / step) * step;
+  if (max - min < 2 * step) { min -= step; max += step; }
+  return { min: Math.max(0, min), max };
+}
