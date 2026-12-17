@@ -9,9 +9,10 @@ import { parseAmount } from "@/lib/import-parse";
 import { addDaysISO, todayISO } from "@/lib/dates";
 import { track } from "@/lib/track";
 import {
-  FUEL, completeRefuel, fullToFull, fuelSummary, isFuelPurchase, monthlyComparison, refuelDistances, routineKm, sortRefuels,
+  FUEL, completeRefuel, consumptionTrend, fullToFull, fuelSummary, isFuelPurchase, monthlyComparison, refuelDistances, routineKm, sortRefuels,
   type FuelType, type Pause, type Refuel, type Routine,
 } from "@/lib/fuel";
+import { ConsumoChart } from "./consumo-chart";
 
 // Pianifica → "Auto e carburante" (migration 047): veicoli, rifornimenti (euro, litri, prezzo: due su tre),
 // consumo da pieno a pieno, costo al km, tragitti abituali e pause, km "extra" mese per mese.
@@ -106,6 +107,7 @@ export function CarburantePanel({ userId, onBack }: { userId: string; onBack: ()
   const vRoutines = useMemo(() => routines.filter(r => r.vehicle_id === selectedId), [routines, selectedId]);
   const vPauses = useMemo(() => pauses.filter(p => p.vehicle_id === selectedId), [pauses, selectedId]);
   const summary = useMemo(() => fuelSummary(vRefuels), [vRefuels]);
+  const trend = useMemo(() => consumptionTrend(vRefuels), [vRefuels]);
   const windowsByEnd = useMemo(() => new Map(fullToFull(vRefuels).map(w => [w.endId, w])), [vRefuels]);
   const distances = useMemo(() => refuelDistances(vRefuels), [vRefuels]);
   const months = useMemo(() => monthlyComparison(vRefuels, vRoutines, vPauses).slice(0, 6), [vRefuels, vRoutines, vPauses]);
@@ -327,6 +329,7 @@ export function CarburantePanel({ userId, onBack }: { userId: string; onBack: ()
               {summary.windows === 1 ? " Dal prossimo pieno diventa più precisa." : ""}
             </p>
           )}
+          {summary.kmPerUnit ? <ConsumoChart points={trend} average={summary.kmPerUnit} unit={unit} /> : null}
         </div>
       )}
 
@@ -535,7 +538,7 @@ export function CarburantePanel({ userId, onBack }: { userId: string; onBack: ()
                     <span className="block text-xs text-muted-foreground">
                       {km ? `${dec(km, 0)} km` : r.odometer_km ? `contachilometri ${dec(r.odometer_km, 0)}` : "km non indicati"}
                       {r.full_tank ? " · pieno" : " · parziale"}
-                      {w ? ` · ${dec(w.kmPerUnit)} km/${unit}` : ""}
+                      {w ? ` · ${dec(w.kmPerUnit)} km/${unit}` : !r.full_tank ? " · conta nel pieno dopo" : ""}
                     </span>
                   </span>
                   <button onClick={() => deleteRefuel(r.id)} className="text-muted-foreground hover:text-destructive text-xs p-1" title="Elimina">✕</button>

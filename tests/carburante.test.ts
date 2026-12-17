@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   completeRefuel, fullToFull, fuelSummary, refuelDistances, sortRefuels, routineKm, routineKmOnDay,
-  weekdayISO, dailyKm, monthlyComparison, isFuelPurchase, type Refuel, type Routine,
+  weekdayISO, dailyKm, monthlyComparison, isFuelPurchase, consumptionTrend, trendAxis, type Refuel, type Routine,
 } from "../lib/fuel";
 
 const r = (p: Partial<Refuel> & { id: string; date: string }): Refuel => ({
@@ -111,4 +111,36 @@ test("rifornimenti riconosciuti nei movimenti, senza falsi positivi", () => {
   for (const d of ["ESSELUNGA MILANO", "SIPARIO TEATRO", "CORSO PER CAPIRE LE API", "PANETTERIA ENIGMA"]) {
     assert.ok(!isFuelPurchase(d), d);
   }
+});
+
+test("consumptionTrend: un punto per pieno, i parziali entrano nel pieno dopo, confronto con la media", () => {
+  const refuels = [
+    r({ id: "1", date: "2026-09-01", amount: 40, quantity: 20, price: 2, trip_km: 400 }),             // 20 km/l
+    r({ id: "2", date: "2026-09-10", amount: 10, quantity: 5, price: 2, trip_km: 90, full_tank: false }),
+    r({ id: "3", date: "2026-09-20", amount: 30, quantity: 15, price: 2, trip_km: 210 }),             // 300 km / 20 l = 15
+    r({ id: "4", date: "2026-10-01", amount: 20, quantity: 10, price: 2, trip_km: 200 }),             // 20 km/l
+  ];
+  const t = consumptionTrend(refuels);
+  assert.deepEqual(t.map(p => p.endId), ["1", "3", "4"]);
+  assert.deepEqual(t.map(p => p.kmPerUnit), [20, 15, 20]);
+  assert.deepEqual(t.map(p => p.partials), [0, 1, 0]);
+  // media pesata: 900 km / 50 l = 18 km/l
+  assert.equal(Math.round(t[0].vsAverage! * 10) / 10, 11.1);
+  assert.equal(Math.round(t[1].vsAverage! * 10) / 10, -16.7);
+});
+
+test("consumptionTrend: un tratto senza km non dà un punto, nessun pieno → vuoto", () => {
+  const t = consumptionTrend([
+    r({ id: "1", date: "2026-09-01", amount: 40, quantity: 20, price: 2 }),
+    r({ id: "2", date: "2026-09-20", amount: 30, quantity: 15, price: 2, trip_km: 300 }),
+  ]);
+  assert.deepEqual(t.map(p => p.endId), ["2"]);
+  assert.deepEqual(consumptionTrend([r({ id: "1", date: "2026-09-01", quantity: 5, full_tank: false, trip_km: 50 })]), []);
+});
+
+test("trendAxis: margine e numeri tondi, mai sotto zero", () => {
+  assert.deepEqual(trendAxis([17.2, 19.8, 18.1]), { min: 16, max: 21 });
+  const flat = trendAxis([18, 18]);
+  assert.ok(flat.min < 18 && flat.max > 18);
+  assert.ok(trendAxis([0.5, 1]).min >= 0);
 });
